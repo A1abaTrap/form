@@ -1,173 +1,510 @@
 
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ছুটির আবেদন ফরম প্রিন্ট</title>
-    <style>
-        /* CSS রিসেট */
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-        html, body {
-            height: 100%;
-            font-size: 100%;
-            line-height: 1.5;
-        }
+<title>Annual Leave Application Form</title>
 
-        .container {
-            max-width: 100%;
-            margin: 0 auto;
-            background-color: white;
-            page-break-after: always;
-            padding: 5px;
-        }
+<!-- Hỗ trợ font Bengali -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;700&display=swap" rel="stylesheet">
 
-        h2 {
-            text-align: center;
-            font-size: 1.2em;
-            margin-bottom: 10px;
-        }
+<!-- Excel library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.16.9/xlsx.full.min.js"></script>
 
-        .info {
-            margin-bottom: 10px;
-            font-size: 1em;
-        }
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 1.2em;
-            margin-top: 10px;
-        }
+body {
+    font-family: Arial, "Noto Sans Bengali", sans-serif;
+    background: #eee;
+    padding: 15px;
+}
 
-        th, td {
-            border: 1px solid #000;
-            padding: 5px;
-            text-align: center;
-        }
+.toolbar {
+    text-align: center;
+    margin-bottom: 20px;
+}
 
-        p {
-            font-size: 16px;
-            padding-left: 10px;
-        }
+button {
+    padding: 10px 25px;
+    border: none;
+    background: #1677d2;
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 16px;
+    margin: 5px;
+}
 
-        .note {
-            margin-top: 10px;
-            font-size: 0.9em;
-        }
-    </style>
+button:disabled {
+    opacity: .5;
+    cursor: wait;
+}
+
+#status {
+    text-align: center;
+    margin: 10px;
+    color: #333;
+}
+
+.container {
+    width: 100%;
+    max-width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto 15px;
+    background: white;
+    padding: 10mm;
+    page-break-after: always;
+    break-after: page;
+    overflow: hidden;
+}
+
+h2 {
+    text-align: center;
+    font-size: 18px;
+    margin-bottom: 20px;
+}
+
+.info {
+    margin-bottom: 15px;
+}
+
+.info p {
+    font-size: 16px;
+    margin-bottom: 8px;
+}
+
+.info strong {
+    display: inline-block;
+    min-width: 100px;
+}
+
+.employee-value {
+    font-size: 20px;
+    font-weight: bold;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    font-size: 14px;
+}
+
+th, td {
+    border: 1px solid black;
+    padding: 7px 4px;
+    text-align: center;
+}
+
+th {
+    font-weight: bold;
+}
+
+td {
+    height: 35px;
+}
+
+.note {
+    margin-top: 20px;
+    font-size: 14px;
+}
+
+.note p {
+    margin-bottom: 15px;
+    line-height: 1.8;
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 0;
+    }
+
+    body {
+        padding: 0;
+        background: white;
+    }
+
+    .toolbar,
+    #status {
+        display: none !important;
+    }
+
+    .container {
+        width: 210mm;
+        height: 297mm;
+        min-height: 297mm;
+        margin: 0;
+        padding: 10mm;
+        overflow: hidden;
+        page-break-after: always;
+        break-after: page;
+    }
+
+    .container:last-child {
+        page-break-after: auto;
+        break-after: auto;
+    }
+}
+</style>
 </head>
+
 <body>
+
+<div class="toolbar">
+    <button id="loadBtn" onclick="loadExcel()">
+        Tải danh sách Excel
+    </button>
+
+    <button id="printBtn" onclick="window.print()" disabled>
+        In tất cả biểu mẫu
+    </button>
+</div>
+
+<div id="status">Đang chờ tải danh sách...</div>
 
 <div id="content"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.16.9/xlsx.full.min.js"></script>
 <script>
-    const fileUrl = "https://raw.githubusercontent.com/A1abaTrap/form/main/danh_sach_PN.xlsx";
 
-    fetch(fileUrl)
-        .then(response => response.arrayBuffer())
-        .then(data => {
-            const workbook = XLSX.read(data, { type: 'array' });
-            const firstSheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[firstSheetName];
-            const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+// ==================================
+// 1. LINK FILE EXCEL
+// ==================================
 
-            renderLeaveForms(jsonData);
-        })
-        .catch(error => console.error("এক্সেল ফাইল লোড করতে সমস্যা হয়েছে:", error));
+const fileUrl =
+"https://raw.githubusercontent.com/A1abaTrap/form/main/danh_sach_PN.xlsx";
 
-    // বর্তমান বছর নির্ধারণ
-    function getCurrentYear() {
-        return new Date().getFullYear();
+
+// ==================================
+// 2. NGÔN NGỮ
+// ==================================
+
+const translations = {
+
+    vi: {
+        title: "ĐƠN XIN NGHỈ PHÉP NĂM",
+        name: "Họ và tên:",
+        department: "Bộ phận:",
+        month: "Tháng",
+        date: "Ngày nghỉ",
+        employee: "Nhân viên",
+        manager: "Quản lý",
+        hr: "Phòng nhân sự",
+        note: "Ghi chú",
+        remaining: "Số ngày phép còn lại của năm trước",
+        valid: "Có hiệu lực đến ngày 31/03/",
+        annual: "Số ngày phép năm được hưởng:",
+        total: "Tổng số ngày phép được hưởng:",
+        days: "ngày"
+    },
+
+    bn: {
+        title: "বার্ষিক ছুটির আবেদন ফরম",
+        name: "নাম:",
+        department: "বিভাগ:",
+        month: "মাস",
+        date: "ছুটির তারিখ",
+        employee: "কর্মচারী",
+        manager: "ব্যবস্থাপক",
+        hr: "মানবসম্পদ বিভাগ",
+        note: "মন্তব্য",
+        remaining: "পূর্ববর্তী বছরের অবশিষ্ট ছুটি",
+        valid: "কার্যকর থাকবে ৩১/০৩/",
+        annual: "চলতি বছরের প্রাপ্য বার্ষিক ছুটির দিন:",
+        total: "মোট প্রাপ্য ছুটির দিন:",
+        days: "দিন"
+    },
+
+    en: {
+        title: "ANNUAL LEAVE APPLICATION FORM",
+        name: "Name:",
+        department: "Department:",
+        month: "Month",
+        date: "Leave date",
+        employee: "Employee",
+        manager: "Manager",
+        hr: "Human Resources",
+        note: "Remarks",
+        remaining: "Previous year remaining leave",
+        valid: "Valid until 31/03/",
+        annual: "Annual leave entitlement:",
+        total: "Total leave entitlement:",
+        days: "days"
     }
 
-    function generateLeaveForm(employee) {
-        const year = getCurrentYear();
+};
 
-        return `
-        <div class="container">
-            <h2>বছর ${year}-এর বার্ষিক ছুটির আবেদন ফরম</h2>
 
-            <div class="info">
-                <p><strong>নাম:</strong>
-                    <a style="font-size:20px; font-weight: bold; padding-left: 20%">
-                        ${employee.name}
-                    </a>
-                </p>
+// ==================================
+// 3. LẤY NĂM HIỆN TẠI
+// ==================================
 
-                <p><strong>বিভাগ:</strong>
-                    <a style="font-size:20px; font-weight: bold; padding-left: 20%">
-                        ${employee.department}
-                    </a>
-                </p>
-            </div>
+function getCurrentYear() {
+    return new Date().getFullYear();
+}
 
-            <table>
-                <tr>
-                    <th>মাস</th>
-                    <th style="width:120px">ছুটির তারিখ</th>
-                    <th>কর্মচারী</th>
-                    <th>ব্যবস্থাপক</th>
-                    <th>মানবসম্পদ বিভাগ</th>
-                    <th>মন্তব্য</th>
-                </tr>
 
-                ${Array.from({ length: 12 }, (_, i) => `
-                    <tr>
-                        <td>${(i + 1).toString().padStart(2, '0')}</td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                    </tr>`).join('')}
-            </table>
+// ==================================
+// 4. TẠO BIỂU MẪU
+// ==================================
 
-            <div class="note">
-                <p>
-                    ${year - 1} সালের অবশিষ্ট ছুটি
-                    (কার্যকর থাকবে ৩১/০৩/${year} পর্যন্ত):
-                    .............
-                    <strong>${employee.remaining}</strong>
-                    ................ দিন
-                </p>
+function generateLeaveForm(employee) {
 
-                <p>
-                    ${year} সালের প্রাপ্য বার্ষিক ছুটির দিন:
-                    ................................................... দিন
-                </p>
+    const year = getCurrentYear();
 
-                <p>
-                    মোট প্রাপ্য ছুটির দিন:
-                    .......................................................... দিন
-                </p>
-            </div>
+    const lang =
+        translations[employee.language] || translations.bn;
+
+    const monthRows = Array.from(
+        { length: 12 },
+        (_, i) => `
+            <tr>
+                <td>${String(i + 1).padStart(2, "0")}</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+            </tr>
+        `
+    ).join("");
+
+    return `
+    <div class="container" lang="${employee.language === 'bn' ? 'bn' : employee.language === 'vi' ? 'vi' : 'en'}">
+
+        <h2>${lang.title} ${year}</h2>
+
+        <div class="info">
+
+            <p>
+                <strong>${lang.name}</strong>
+                <span class="employee-value">
+                    ${escapeHTML(employee.name)}
+                </span>
+            </p>
+
+            <p>
+                <strong>${lang.department}</strong>
+                <span class="employee-value">
+                    ${escapeHTML(employee.department)}
+                </span>
+            </p>
+
         </div>
-        `;
-    }
 
-    function renderLeaveForms(data) {
-        const content = document.getElementById('content');
+        <table>
 
-        // প্রথম সারিটি কলামের শিরোনাম হলে তা বাদ দিন
-        for (let i = 1; i < data.length; i++) {
-            const row = data[i];
+            <thead>
+                <tr>
+                    <th>${lang.month}</th>
+                    <th style="width:120px">${lang.date}</th>
+                    <th>${lang.employee}</th>
+                    <th>${lang.manager}</th>
+                    <th>${lang.hr}</th>
+                    <th>${lang.note}</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                ${monthRows}
+            </tbody>
+
+        </table>
+
+        <div class="note">
+
+            <p>
+                ${year - 1} ${lang.remaining}
+                (${lang.valid}${year}):
+                <strong>${escapeHTML(employee.remaining)}</strong>
+                ${lang.days}
+            </p>
+
+            <p>
+                ${year} ${lang.annual}
+                ................................ ${lang.days}
+            </p>
+
+            <p>
+                ${lang.total}
+                ................................ ${lang.days}
+            </p>
+
+        </div>
+
+    </div>
+    `;
+}
+
+
+// ==================================
+// 5. CHỐNG LỖI HTML
+// ==================================
+
+function escapeHTML(value) {
+
+    return String(value ?? "").replace(
+        /[&<>"']/g,
+        char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]
+    );
+
+}
+
+
+// ==================================
+// 6. RENDER TỪNG ĐỢT 10 NHÂN VIÊN
+// ==================================
+
+async function renderLeaveForms(data) {
+
+    const content = document.getElementById("content");
+
+    const status = document.getElementById("status");
+
+    const printBtn = document.getElementById("printBtn");
+
+    content.innerHTML = "";
+
+    printBtn.disabled = true;
+
+    let total = 0;
+
+    const employees = data.slice(1).filter(row =>
+        row && row[1] !== undefined &&
+        String(row[1]).trim() !== ""
+    );
+
+    const batchSize = 10;
+
+    for (let i = 0; i < employees.length; i += batchSize) {
+
+        const batch = employees.slice(i, i + batchSize);
+
+        const html = batch.map(row => {
 
             const employee = {
-                name: row[1],
-                department: row[2],
-                remaining: row[3]
+
+                name: row[1] || "",
+
+                department: row[2] || "",
+
+                remaining: row[3] ?? 0,
+
+                language: String(row[4] || "bn")
+                    .trim()
+                    .toLowerCase()
+
             };
 
-            content.innerHTML += generateLeaveForm(employee);
-        }
+            return generateLeaveForm(employee);
+
+        }).join("");
+
+        content.insertAdjacentHTML("beforeend", html);
+
+        total += batch.length;
+
+        status.textContent =
+            `Đã tạo ${total}/${employees.length} biểu mẫu...`;
+
+        // Nhường thời gian cho trình duyệt
+        await new Promise(resolve =>
+            setTimeout(resolve, 0)
+        );
+
     }
+
+    status.textContent =
+        `Hoàn thành! Tổng cộng ${total} nhân viên.`;
+
+    printBtn.disabled = total === 0;
+
+}
+
+
+// ==================================
+// 7. TẢI FILE EXCEL
+// ==================================
+
+async function loadExcel() {
+
+    const status = document.getElementById("status");
+
+    const loadBtn = document.getElementById("loadBtn");
+
+    loadBtn.disabled = true;
+
+    status.textContent = "Đang tải file Excel...";
+
+    try {
+
+        const response = await fetch(fileUrl);
+
+        if (!response.ok) {
+            throw new Error("Không thể tải file Excel: HTTP " + response.status);
+        }
+
+        const data = await response.arrayBuffer();
+
+        const workbook = XLSX.read(data, {
+            type: "array"
+        });
+
+        const firstSheetName = workbook.SheetNames[0];
+
+        const worksheet =
+            workbook.Sheets[firstSheetName];
+
+        const jsonData = XLSX.utils.sheet_to_json(
+            worksheet,
+            {
+                header: 1,
+                defval: ""
+            }
+        );
+
+        if (jsonData.length <= 1) {
+            throw new Error("File Excel không có dữ liệu nhân viên.");
+        }
+
+        await renderLeaveForms(jsonData);
+
+    }
+    catch (error) {
+
+        console.error(error);
+
+        status.textContent =
+            "Lỗi tải Excel: " + error.message;
+
+    }
+    finally {
+
+        loadBtn.disabled = false;
+
+    }
+
+}
+
+
+// ==================================
+// 8. TỰ ĐỘNG TẢI KHI MỞ TRANG
+// ==================================
+
+window.addEventListener("load", loadExcel);
 
 </script>
 
